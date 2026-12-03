@@ -1,0 +1,238 @@
+:root {
+  --bg: #16161a;
+  --surface: #232329;
+  --text: #f4f4f6;
+  --text-muted: #9a9aa5;
+  --border: rgba(255, 255, 255, 0.1);
+  --stop: #ff5a5f;
+  --gap: 12px;
+  --radius: 22px;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding:
+    env(safe-area-inset-top)
+    env(safe-area-inset-right)
+    env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+
+/* ---------- barra in alto ---------- */
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 10px;
+  background: var(--bg);
+}
+
+.bar h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.bar-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.chip {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.chip-stop {
+  color: var(--stop);
+  transition: opacity 0.15s ease-out;
+}
+
+.chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ---------- griglia dei pulsanti ---------- */
+
+main {
+  flex: 1;
+  padding: 4px 16px 16px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--gap);
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+@media (min-width: 600px) {
+  .grid { grid-template-columns: repeat(4, 1fr); max-width: 720px; }
+}
+
+.pad {
+  --p: 0;
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--pad-color);
+  color: #1b1b1f;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow:
+    inset 0 -4px 0 rgba(0, 0, 0, 0.18),
+    0 2px 6px rgba(0, 0, 0, 0.3);
+  transition:
+    transform 0.08s ease-out,
+    box-shadow 0.08s ease-out,
+    filter 0.15s ease-out,
+    opacity 0.2s ease-out;
+}
+
+.pad:active,
+.pad.is-playing {
+  transform: translateY(2px) scale(0.97);
+  box-shadow:
+    inset 0 -1px 0 rgba(0, 0, 0, 0.18),
+    0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.pad.is-playing {
+  filter: brightness(1.08) saturate(1.1);
+}
+
+.pad:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+}
+
+.pad-emoji {
+  font-size: clamp(28px, 10vw, 44px);
+  line-height: 1;
+  pointer-events: none;
+}
+
+.pad-label {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+/* Riempimento che avanza mentre il suono è in riproduzione. */
+.pad-progress {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.35);
+  transform-origin: left center;
+  transform: scaleX(var(--p));
+  pointer-events: none;
+}
+
+/* Numero del tasto per la tastiera, visibile solo con mouse. */
+@media (hover: hover) and (pointer: fine) {
+  .pad[data-key]::after {
+    content: attr(data-key);
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    opacity: 0.45;
+  }
+}
+
+.pad.is-loading {
+  opacity: 0.45;
+}
+
+/* Puntino sui pulsanti che stanno usando il suono segnaposto. */
+.pad.is-placeholder::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.pad.is-error {
+  opacity: 0.3;
+  filter: grayscale(1);
+  cursor: not-allowed;
+}
+
+/* ---------- footer ---------- */
+
+footer {
+  padding: 0 16px 16px;
+}
+
+.status {
+  margin: 0;
+  min-height: 1.2em;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pad { transition: none; }
+}
