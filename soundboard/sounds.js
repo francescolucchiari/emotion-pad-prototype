@@ -18,13 +18,12 @@
  * L'ordine dell'array è l'ordine dei pulsanti nella griglia.
  */
 window.SOUNDS = [
-  { id: 'rimshot',  label: 'Ba dum tss', emoji: '🥁', color: '#FFB703', synth: 'rimshot' },
-  { id: 'fail',     label: 'Fail',       emoji: '🎺', color: '#8ECAE6', synth: 'sadTrombone' },
-  { id: 'airhorn',  label: 'Airhorn',    emoji: '📯', color: '#FB8500', synth: 'airhorn' },
-  { id: 'ding',     label: 'Ding',       emoji: '🛎️', color: '#A7C957', synth: 'ding' },
-  { id: 'boing',    label: 'Boing',      emoji: '🤸', color: '#F4A3C4', synth: 'boing' },
-  { id: 'buzzer',   label: 'Sbagliato',  emoji: '❌', color: '#E76F51', synth: 'buzzer' },
-  { id: 'whoosh',   label: 'Whoosh',     emoji: '💨', color: '#B8B8FF', synth: 'whoosh' },
-  { id: 'laser',    label: 'Pew pew',    emoji: '🔫', color: '#90E0EF', synth: 'laser' },
-  { id: 'tada',     label: 'Tadaa',      emoji: '🎉', color: '#FFD6A5', synth: 'tada' },
+  { id: 'faaah',      label: 'Faaah',          emoji: '😩', color: '#FFB703', file: 'sounds/faaah.mp3' },
+  { id: 'huh-cat',    label: 'Huh?',           emoji: '🐱', color: '#F4A3C4', file: 'sounds/huh-cat.mp3', volume: 0.5 },
+  { id: 'spiderman',  label: 'Spiderman',      emoji: '🕷️', color: '#E76F51', file: 'sounds/spiderman.mp3' },
+  { id: 'sad-violin', label: 'Violino triste', emoji: '🎻', color: '#8ECAE6', file: 'sounds/sad-violin.mp3' },
+  { id: 'alert',      label: 'Alert!',         emoji: '❗', color: '#FB8500', file: 'sounds/metal-gear-alert.mp3' },
+  { id: 'thud',       label: 'Thud',           emoji: '🗿', color: '#B8B8FF', file: 'sounds/vine-boom.mp3', volume: 0.5 },
+  { id: 'explosion',  label: 'Esplosione',     emoji: '💥', color: '#A7C957', file: 'sounds/minecraft-explosion.mp3' },
+  { id: 'screech',    label: 'Stridio',        emoji: '😱', color: '#90E0EF', file: 'sounds/violin-screech.mp3' },
 ];
