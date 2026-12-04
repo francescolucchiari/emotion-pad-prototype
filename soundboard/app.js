@@ -13,6 +13,70 @@
   // Su iOS (Safari 17+) fa suonare anche con l'interruttore silenzioso attivo.
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
 
+  // Su iPhone tutti i browser (Chrome compreso) usano WebKit, ma l'impostazione
+  // qui sopra non vale ovunque: in Chrome per iOS Web Audio resta muto con
+  // l'interruttore silenzioso. Un elemento <audio> muto in loop, avviato
+  // durante un gesto, porta la pagina in modalità "riproduzione" come un
+  // video, e da lì anche Web Audio suona.
+  var IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  var keepAlive = null;
+
+  function silentWavUrl(sampleRate) {
+    var n = Math.round(sampleRate * 0.5); // mezzo secondo, 16 bit mono
+    var buf = new ArrayBuffer(44 + n * 2);
+    var v = new DataView(buf);
+    function str(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
+    str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE');
+    str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sampleRate, true); v.setUint32(28, sampleRate * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    str(36, 'data'); v.setUint32(40, n * 2, true);
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+
+  function startKeepAlive() {
+    if (!IS_IOS || document.hidden) return;
+    if (!keepAlive) {
+      keepAlive = document.createElement('audio');
+      keepAlive.setAttribute('playsinline', '');
+      keepAlive.setAttribute('x-webkit-airplay', 'deny');
+      keepAlive.loop = true;
+      keepAlive.preload = 'auto';
+      keepAlive.src = silentWavUrl(ctx ? ctx.sampleRate : 44100);
+    }
+    if (keepAlive.paused) {
+      var p = keepAlive.play();
+      if (p && p.catch) p.catch(function (e) { log('keepAlive rifiutato: ' + e.name); });
+    }
+  }
+
+  // Diagnostica: apri la pagina con ?debug in fondo all'indirizzo.
+  var DEBUG = /[?&]debug\b/.test(location.search);
+  var debugLines = [];
+  var debugEl = null;
+  function log(msg) {
+    if (!DEBUG) return;
+    var t = (performance.now() / 1000).toFixed(2);
+    debugLines.push(t + ' ' + msg);
+    if (debugLines.length > 12) debugLines.shift();
+    renderDebug();
+  }
+  function renderDebug() {
+    if (!DEBUG) return;
+    if (!debugEl) {
+      debugEl = document.createElement('pre');
+      debugEl.className = 'debug';
+      document.body.appendChild(debugEl);
+    }
+    debugEl.textContent =
+      navigator.userAgent + '\n' +
+      'iOS: ' + IS_IOS + ' · audioSession: ' + (navigator.audioSession ? navigator.audioSession.type : 'assente') + '\n' +
+      'contesto: ' + (ctx ? ctx.state + ' ' + ctx.sampleRate + ' Hz' : '-') +
+      ' · keepAlive: ' + (keepAlive ? (keepAlive.paused ? 'in pausa' : 'attivo') : 'no') + '\n' +
+      '---\n' + debugLines.join('\n');
+  }
+
   // Un tocco che non può suonare subito (audio ancora bloccato o file in
   // caricamento) viene tenuto in attesa per questo tempo, poi scartato:
   // meglio perdere un suono che sentirlo partire in ritardo.
@@ -38,8 +102,9 @@
     ctx = new AC({ latencyHint: 'interactive' });
     master = ctx.createGain();
     master.connect(ctx.destination);
-    ctx.onstatechange = flushPending;
+    ctx.onstatechange = function () { log('contesto → ' + ctx.state); flushPending(); };
     resumeSince = 0;
+    log('contesto creato (' + ctx.state + ')');
   }
   createContext();
 
@@ -86,8 +151,10 @@
   // ---------- riproduzione ----------
 
   // Prova a far ripartire l'audio. Da chiamare dentro un gesto dell'utente.
-  function unlock() {
+  function unlock(e) {
+    startKeepAlive();
     if (ctx.state === 'running') { resumeSince = 0; return; }
+    log('sblocco su ' + (e && e.type ? e.type : '?') + ' (contesto ' + ctx.state + ')');
     var now = performance.now();
     // Se un tentativo precedente non è mai andato a buon fine, il contesto
     // è bloccato (succede su iOS): se ne crea uno nuovo durante il gesto.
@@ -101,7 +168,7 @@
   function flushPending() {
     if (ctx.state === 'running') resumeSince = 0;
     if (!pending) return;
-    if (performance.now() - pending.at > PENDING_MS) { pending = null; return; }
+    if (performance.now() - pending.at > PENDING_MS) { log('scartato ' + pending.id + ' (troppo tardi)'); pending = null; return; }
     if (ctx.state !== 'running' || !buffers[pending.id]) return;
     var id = pending.id;
     pending = null;
@@ -110,6 +177,7 @@
 
   // Un dito ha toccato un pulsante.
   function trigger(id) {
+    log('tocco ' + id + ' (contesto ' + ctx.state + (buffers[id] ? '' : ', file non pronto') + ')');
     if (ctx.state === 'running' && buffers[id]) { pending = null; play(id); return; }
     pending = { id: id, at: performance.now() };
     unlock();
@@ -133,6 +201,7 @@
   function play(id) {
     var buf = buffers[id];
     if (!buf || ctx.state !== 'running') return;
+    log('suona ' + id);
 
     if (mode === 'solo') stopAll(); else stop(id);
 
@@ -252,7 +321,14 @@
   // Quando la pagina va in background il sistema taglia l'audio:
   // si azzera lo stato dei pulsanti per non lasciarli "accesi".
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { pending = null; stopAll(); }
+    if (document.hidden) {
+      pending = null;
+      stopAll();
+      // In pausa quando la pagina non si vede, così non compaiono i
+      // controlli multimediali sulla schermata di blocco.
+      if (keepAlive) keepAlive.pause();
+    }
+    log('pagina ' + (document.hidden ? 'nascosta' : 'visibile'));
   });
 
   // Aggancio per il debug da console: window.__soundbox.context().state
