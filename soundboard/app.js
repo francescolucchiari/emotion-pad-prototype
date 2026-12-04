@@ -13,17 +13,35 @@
   // Su iOS (Safari 17+) fa suonare anche con l'interruttore silenzioso attivo.
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
 
-  // Il contesto audio nasce sospeso: si sblocca al primo tocco.
-  var AC = window.AudioContext || window.webkitAudioContext;
-  var ctx = new AC({ latencyHint: 'interactive' });
-  var master = ctx.createGain();
-  master.connect(ctx.destination);
+  // Un tocco che non può suonare subito (audio ancora bloccato o file in
+  // caricamento) viene tenuto in attesa per questo tempo, poi scartato:
+  // meglio perdere un suono che sentirlo partire in ritardo.
+  var PENDING_MS = 1500;
 
-  var buffers = {};   // id -> AudioBuffer
+  var AC = window.AudioContext || window.webkitAudioContext;
+  var ctx, master;
+
+  var buffers = {};   // id -> AudioBuffer (vale per qualunque contesto)
   var playing = {};   // id -> { src, gain, start, duration }
   var pads = {};      // id -> elemento <button>
+  var pending = null; // { id, at } tocco in attesa di poter suonare
+  var resumeSince = 0; // da quando aspettiamo che il contesto riparta
   var mode = readMode();
   var raf = 0;
+
+  // Il contesto audio nasce sospeso e il browser lo lascia partire solo
+  // durante un gesto dell'utente. Su iOS può anche finire "interrotto"
+  // (blocco schermo, chiamata, cambio app) o restare bloccato: in quel
+  // caso lo si ricrea dentro un gesto.
+  function createContext() {
+    if (ctx && ctx.state !== 'closed') { stopAll(); try { ctx.close(); } catch (e) {} }
+    ctx = new AC({ latencyHint: 'interactive' });
+    master = ctx.createGain();
+    master.connect(ctx.destination);
+    ctx.onstatechange = flushPending;
+    resumeSince = 0;
+  }
+  createContext();
 
   // ---------- caricamento ----------
 
@@ -56,7 +74,7 @@
       var pad = pads[s.id];
       pad.classList.remove('is-loading');
       pad.classList.toggle('is-placeholder', res.placeholder);
-      pad.disabled = false;
+      flushPending();
     }, function () {
       var pad = pads[s.id];
       pad.classList.remove('is-loading');
@@ -67,16 +85,43 @@
 
   // ---------- riproduzione ----------
 
+  // Prova a far ripartire l'audio. Da chiamare dentro un gesto dell'utente.
   function unlock() {
-    if (ctx.state !== 'running') ctx.resume();
+    if (ctx.state === 'running') { resumeSince = 0; return; }
+    var now = performance.now();
+    // Se un tentativo precedente non è mai andato a buon fine, il contesto
+    // è bloccato (succede su iOS): se ne crea uno nuovo durante il gesto.
+    if (ctx.state === 'closed' || (resumeSince && now - resumeSince > 1000)) createContext();
+    if (!resumeSince) resumeSince = now;
+    var p = ctx.resume();
+    if (p && p.then) p.then(flushPending, function () {});
+  }
+
+  // Suona il tocco in attesa appena è possibile, se non è troppo vecchio.
+  function flushPending() {
+    if (ctx.state === 'running') resumeSince = 0;
+    if (!pending) return;
+    if (performance.now() - pending.at > PENDING_MS) { pending = null; return; }
+    if (ctx.state !== 'running' || !buffers[pending.id]) return;
+    var id = pending.id;
+    pending = null;
+    play(id);
+  }
+
+  // Un dito ha toccato un pulsante.
+  function trigger(id) {
+    if (ctx.state === 'running' && buffers[id]) { pending = null; play(id); return; }
+    pending = { id: id, at: performance.now() };
+    unlock();
   }
 
   function stop(id) {
     var p = playing[id];
     if (!p) return;
+    var t = p.src.context.currentTime;
     p.src.onended = null;
-    p.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.01);
-    try { p.src.stop(ctx.currentTime + 0.05); } catch (e) {}
+    p.gain.gain.setTargetAtTime(0, t, 0.01);
+    try { p.src.stop(t + 0.05); } catch (e) {}
     delete playing[id];
     setPlaying(id, false);
   }
@@ -87,8 +132,7 @@
 
   function play(id) {
     var buf = buffers[id];
-    if (!buf) return;
-    unlock();
+    if (!buf || ctx.state !== 'running') return;
 
     if (mode === 'solo') stopAll(); else stop(id);
 
@@ -126,7 +170,7 @@
     var ids = Object.keys(playing);
     ids.forEach(function (id) {
       var p = playing[id];
-      var t = Math.min((ctx.currentTime - p.start) / p.duration, 1);
+      var t = Math.min((p.src.context.currentTime - p.start) / p.duration, 1);
       pads[id].style.setProperty('--p', t.toFixed(3));
     });
     raf = ids.length ? requestAnimationFrame(tick) : 0;
@@ -158,7 +202,6 @@
     var b = document.createElement('button');
     b.type = 'button';
     b.className = 'pad is-loading';
-    b.disabled = true;
     b.style.setProperty('--pad-color', s.color || '#ddd');
     b.dataset.id = s.id;
     if (index < 9) b.dataset.key = String(index + 1);
@@ -172,11 +215,11 @@
     // pointerdown invece di click: il suono parte appena il dito tocca.
     b.addEventListener('pointerdown', function (e) {
       if (e.button !== 0) return;
-      play(s.id);
+      trigger(s.id);
     });
     // Tastiera e screen reader (click senza puntatore).
     b.addEventListener('click', function (e) {
-      if (e.detail === 0) play(s.id);
+      if (e.detail === 0) trigger(s.id);
     });
     b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
@@ -194,14 +237,32 @@
       : '';
   });
 
-  // Sblocca l'audio al primo contatto in qualunque punto della pagina.
-  document.addEventListener('pointerdown', unlock, { passive: true });
+  // Un nuovo tocco annulla quello precedente rimasto in attesa: altrimenti,
+  // se l'audio riparte proprio ora, suonerebbero tutti e due. Va registrato
+  // prima di unlock, che può far suonare subito il tocco in attesa.
+  document.addEventListener('pointerdown', function () { pending = null; }, { capture: true, passive: true });
+
+  // Sblocca l'audio a ogni gesto. Su iOS il contatto del dito (pointerdown)
+  // non basta: conta il rilascio (touchend / pointerup / click). Se il tocco
+  // su un pulsante era rimasto in attesa, suona in quel momento.
+  ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(function (type) {
+    document.addEventListener(type, unlock, { capture: true, passive: true });
+  });
+
+  // Quando la pagina va in background il sistema taglia l'audio:
+  // si azzera lo stato dei pulsanti per non lasciarli "accesi".
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { pending = null; stopAll(); }
+  });
+
+  // Aggancio per il debug da console: window.__soundbox.context().state
+  window.__soundbox = { context: function () { return ctx; } };
 
   // Scorciatoie da tastiera per provare da desktop: 1-9 suonano, Esc ferma tutto.
   document.addEventListener('keydown', function (e) {
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
     if (e.key === 'Escape') { stopAll(); return; }
     var s = SOUNDS[Number(e.key) - 1];
-    if (s && /^[1-9]$/.test(e.key)) play(s.id);
+    if (s && /^[1-9]$/.test(e.key)) trigger(s.id);
   });
 })();
