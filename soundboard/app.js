@@ -274,14 +274,15 @@
     if (s.color) b.style.setProperty('--key-top', s.color);
     b.dataset.id = s.id;
     if (index < 9) b.dataset.key = String(index + 1);
-    // Struttura del tasto: i fianchi sono il <button>, .pad-top è la
-    // superficie su cui stanno l'etichetta e l'icona.
+    // Struttura del tasto: i fianchi sono il <button>; .pad-top porta
+    // l'ombra della superficie e .pad-face è la superficie a squircle su
+    // cui stanno l'etichetta e l'icona.
     b.innerHTML =
-      '<span class="pad-top">' +
+      '<span class="pad-top"><span class="pad-face">' +
         '<span class="pad-label"></span>' +
         '<span class="pad-emoji" aria-hidden="true"></span>' +
         '<span class="pad-progress" aria-hidden="true"></span>' +
-      '</span>';
+      '</span></span>';
     b.querySelector('.pad-emoji').textContent = s.emoji || '🔊';
     b.querySelector('.pad-label').textContent = s.label || s.id;
 
