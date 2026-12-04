@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Soundbox</title>
   <meta name="robots" content="noindex,nofollow">
-  <meta name="theme-color" content="#16161a">
+  <meta name="theme-color" content="#f1f1f2">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Soundbox">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -20,16 +20,18 @@
     <h1>Soundbox</h1>
     <div class="bar-actions">
       <button id="mode" class="chip" type="button" aria-pressed="false" title="Cosa succede quando tocchi un altro suono">
-        <span class="mode-label">Sovrapponi</span>
+        <span class="chip-face"><span class="led" aria-hidden="true"></span><span class="mode-label">Sovrapponi</span></span>
       </button>
       <button id="stop" class="chip chip-stop" type="button" disabled aria-label="Ferma tutti i suoni">
-        <span aria-hidden="true">■</span> Stop
+        <span class="chip-face">stop</span>
       </button>
     </div>
   </header>
 
   <main>
-    <div id="grid" class="grid"></div>
+    <div class="board">
+      <div id="grid" class="grid"></div>
+    </div>
   </main>
 
   <footer>

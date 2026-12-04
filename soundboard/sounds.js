@@ -9,7 +9,7 @@
  *   id     identificativo univoco (senza spazi)
  *   label  testo sul pulsante
  *   emoji  icona sul pulsante
- *   color  colore di sfondo del pulsante
+ *   color  opzionale, colore della superficie del tasto (default bianco)
  *   file   percorso del file audio (relativo a questa cartella)
  *   synth  suono sintetizzato di riserva, usato finché `file` manca o non si carica
  *          (valori: rimshot, sadTrombone, airhorn, ding, boing, buzzer, whoosh, laser, tada)
@@ -18,12 +18,12 @@
  * L'ordine dell'array è l'ordine dei pulsanti nella griglia.
  */
 window.SOUNDS = [
-  { id: 'faaah',      label: 'Faaah',          emoji: '😩', color: '#FFB703', file: 'sounds/faaah.mp3' },
-  { id: 'huh-cat',    label: 'Huh?',           emoji: '🐱', color: '#F4A3C4', file: 'sounds/huh-cat.mp3', volume: 0.5 },
-  { id: 'spiderman',  label: 'Spiderman',      emoji: '🕷️', color: '#E76F51', file: 'sounds/spiderman.mp3' },
-  { id: 'sad-violin', label: 'Violino triste', emoji: '🎻', color: '#8ECAE6', file: 'sounds/sad-violin.mp3' },
-  { id: 'alert',      label: 'Alert!',         emoji: '❗', color: '#FB8500', file: 'sounds/metal-gear-alert.mp3' },
-  { id: 'thud',       label: 'Thud',           emoji: '🗿', color: '#B8B8FF', file: 'sounds/vine-boom.mp3', volume: 0.5 },
-  { id: 'explosion',  label: 'Esplosione',     emoji: '💥', color: '#A7C957', file: 'sounds/minecraft-explosion.mp3' },
-  { id: 'screech',    label: 'Stridio',        emoji: '😱', color: '#90E0EF', file: 'sounds/violin-screech.mp3' },
+  { id: 'faaah',      label: 'Faaah',          emoji: '😩', file: 'sounds/faaah.mp3' },
+  { id: 'huh-cat',    label: 'Huh?',           emoji: '🐱', file: 'sounds/huh-cat.mp3', volume: 0.5 },
+  { id: 'spiderman',  label: 'Spiderman',      emoji: '🕷️', file: 'sounds/spiderman.mp3' },
+  { id: 'sad-violin', label: 'Violino triste', emoji: '🎻', file: 'sounds/sad-violin.mp3' },
+  { id: 'alert',      label: 'Alert!',         emoji: '❗', file: 'sounds/metal-gear-alert.mp3' },
+  { id: 'thud',       label: 'Thud',           emoji: '🗿', file: 'sounds/vine-boom.mp3', volume: 0.5 },
+  { id: 'explosion',  label: 'Esplosione',     emoji: '💥', file: 'sounds/minecraft-explosion.mp3' },
+  { id: 'screech',    label: 'Stridio',        emoji: '😱', file: 'sounds/violin-screech.mp3' },
 ];

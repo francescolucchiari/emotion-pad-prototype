@@ -271,13 +271,17 @@
     var b = document.createElement('button');
     b.type = 'button';
     b.className = 'pad is-loading';
-    b.style.setProperty('--pad-color', s.color || '#ddd');
+    if (s.color) b.style.setProperty('--key-top', s.color);
     b.dataset.id = s.id;
     if (index < 9) b.dataset.key = String(index + 1);
+    // Struttura del tasto: i fianchi sono il <button>, .pad-top è la
+    // superficie su cui stanno l'etichetta e l'icona.
     b.innerHTML =
-      '<span class="pad-progress" aria-hidden="true"></span>' +
-      '<span class="pad-emoji" aria-hidden="true"></span>' +
-      '<span class="pad-label"></span>';
+      '<span class="pad-top">' +
+        '<span class="pad-label"></span>' +
+        '<span class="pad-emoji" aria-hidden="true"></span>' +
+        '<span class="pad-progress" aria-hidden="true"></span>' +
+      '</span>';
     b.querySelector('.pad-emoji').textContent = s.emoji || '🔊';
     b.querySelector('.pad-label').textContent = s.label || s.id;
 
